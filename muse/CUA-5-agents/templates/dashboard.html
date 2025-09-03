@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🦉 OWL - LangGraph System Dashboard</title>
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Socket.IO -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --secondary-color: #3498db;
+            --accent-color: #e74c3c;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --dark-bg: #1a1a1a;
+            --card-bg: #2d3748;
+            --text-light: #e2e8f0;
+            --border-color: #4a5568;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text-light);
+        }
+
+        .dashboard-container {
+            background: rgba(26, 26, 26, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            margin: 20px;
+            padding: 30px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px;
+            background: linear-gradient(45deg, var(--primary-color), var(--secondary-color));
+            border-radius: 15px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .header .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 20px;
+        }
+
+        .stats-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            flex: 1;
+            min-width: 200px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+        }
+
+        .stat-card .icon {
+            font-size: 2.5rem;
+            margin-bottom: 15px;
+            color: var(--secondary-color);
+        }
+
+        .stat-card .number {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stat-card .label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+
+        .chat-section, .tools-section {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 25px;
+            border: 1px solid var(--border-color);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--secondary-color);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chat-container {
+            height: 400px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+        }
+
+        .message {
+            margin-bottom: 15px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .message.user {
+            background: var(--secondary-color);
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .message.assistant {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .message .timestamp {
+            font-size: 0.8rem;
+            opacity: 0.7;
+            margin-top: 5px;
+        }
+
+        .chat-input-container {
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 25px;
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-light);
+            font-size: 1rem;
+        }
+
+        .chat-input:focus {
+            outline: none;
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+        }
+
+        .chat-input::placeholder {
+            color: rgba(226, 232, 240, 0.6);
+        }
+
+        .send-btn {
+            padding: 12px 20px;
+            background: var(--secondary-color);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .send-btn:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+
+        .send-btn:disabled {
+            background: #7f8c8d;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .tool-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .tool-card:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .tool-name {
+            font-weight: 600;
+            color: var(--secondary-color);
+            margin-bottom: 8px;
+            font-size: 1.1rem;
+        }
+
+        .tool-description {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            line-height: 1.4;
+        }
+
+        .typing-indicator {
+            display: none;
+            padding: 10px;
+            font-style: italic;
+            color: var(--warning-color);
+        }
+
+        .system-monitor {
+            margin-top: 30px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 25px;
+            border: 1px solid var(--border-color);
+        }
+
+        .monitor-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .monitor-item {
+            text-align: center;
+        }
+
+        .monitor-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--success-color);
+        }
+
+        .monitor-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+            margin-top: 5px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .action-btn.primary {
+            background: var(--secondary-color);
+            color: white;
+        }
+
+        .action-btn.danger {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .action-btn.success {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-indicator.online {
+            background: var(--success-color);
+            box-shadow: 0 0 10px var(--success-color);
+        }
+
+        .status-indicator.offline {
+            background: var(--accent-color);
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .stats-row {
+                flex-direction: column;
+            }
+
+            .dashboard-container {
+                margin: 10px;
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Tab Navigation Styles */
+        .tab-navigation {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 10px;
+        }
+
+        .tab-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: rgba(255, 255, 255, 0.7);
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tab-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .tab-btn.active {
+            background: var(--secondary-color);
+            color: white;
+            box-shadow: 0 2px 10px rgba(74, 144, 226, 0.3);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* MCP Marketplace Styles */
+        .mcp-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .mcp-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .category-filter {
+            margin-bottom: 20px;
+        }
+
+        .category-filter label {
+            color: rgba(255, 255, 255, 0.8);
+            margin-right: 10px;
+            font-weight: 500;
+        }
+
+        .category-filter select {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        .category-filter select option {
+            background: var(--bg-dark);
+            color: white;
+        }
+
+        .mcp-servers-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        .mcp-server-card {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .mcp-server-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .server-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .server-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .server-icon {
+            font-size: 24px;
+            color: var(--secondary-color);
+        }
+
+        .server-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: white;
+            margin: 0;
+        }
+
+        .server-status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .server-status.connected {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .server-status.disconnected {
+            background: rgba(255, 255, 255, 0.2);
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .server-status.connecting {
+            background: var(--warning-color);
+            color: white;
+            animation: pulse 1.5s infinite;
+        }
+
+        .server-status.error {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .server-description {
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 15px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .server-details {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .server-category {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 8px;
+            border-radius: 12px;
+            text-transform: capitalize;
+        }
+
+        .server-tools-count {
+            font-weight: 500;
+        }
+
+        .server-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .server-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .server-btn.connect {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .server-btn.disconnect {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .server-btn.test {
+            background: var(--warning-color);
+            color: white;
+        }
+
+        .server-btn.remove {
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .server-btn:hover {
+            transform: translateY(-1px);
+            opacity: 0.9;
+        }
+
+        .server-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .predefined-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: var(--secondary-color);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 10px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Modal Enhancements */
+        .modal-content {
+            background: var(--bg-dark);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+
+        .modal-header {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .modal-footer {
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .form-control {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .form-control:focus {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: var(--secondary-color);
+            color: white;
+            box-shadow: 0 0 0 0.2rem rgba(74, 144, 226, 0.25);
+        }
+
+        .form-control::placeholder {
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .form-text {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .btn-close {
+            filter: invert(1);
+        }
+
+        /* Action Button Secondary Style */
+        .action-btn.secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .action-btn.secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        /* Responsive Design for MCP */
+        @media (max-width: 768px) {
+            .mcp-servers-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .tab-navigation {
+                flex-wrap: wrap;
+            }
+
+            .mcp-controls {
+                flex-direction: column;
+            }
+
+            .server-actions {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <div class="header">
+            <h1><i class="fas fa-robot"></i> LangGraph System</h1>
+            <p class="subtitle">Advanced AI Assistant with Integrated Tools & Real-time Capabilities</p>
+            <div class="d-flex justify-content-center align-items-center gap-3">
+                <span class="status-indicator online" id="connectionStatus"></span>
+                <span id="connectionText">Connected</span>
+                <span class="badge bg-primary">Session: {{ session_id[:8] }}...</span>
+            </div>
+        </div>
+
+        <!-- Statistics Row -->
+        <div class="stats-row">
+            <div class="stat-card">
+                <div class="icon"><i class="fas fa-tools"></i></div>
+                <div class="number" id="toolsCount">{{ tools_count }}</div>
+                <div class="label">Available Tools</div>
+            </div>
+            <div class="stat-card">
+                <div class="icon"><i class="fas fa-comments"></i></div>
+                <div class="number" id="messagesCount">{{ conversation_history|length }}</div>
+                <div class="label">Messages</div>
+            </div>
+            <div class="stat-card">
+                <div class="icon"><i class="fas fa-clock"></i></div>
+                <div class="number" id="responseTime">0.0s</div>
+                <div class="label">Avg Response Time</div>
+            </div>
+            <div class="stat-card">
+                <div class="icon"><i class="fas fa-server"></i></div>
+                <div class="number" id="systemLoad">0%</div>
+                <div class="label">System Load</div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Tab Navigation -->
+            <div class="tab-navigation">
+                <button class="tab-btn active" onclick="switchTab('chat')">
+                    <i class="fas fa-comments"></i> Chat
+                </button>
+                <button class="tab-btn" onclick="switchTab('tools')">
+                    <i class="fas fa-toolbox"></i> Tools
+                </button>
+                <button class="tab-btn" onclick="switchTab('mcp')">
+                    <i class="fas fa-plug"></i> MCP Marketplace
+                </button>
+            </div>
+
+            <!-- Chat Tab -->
+            <div id="chat-tab" class="tab-content active">
+                <div class="chat-section">
+                    <h3 class="section-title">
+                        <i class="fas fa-comments"></i>
+                        Real-time Chat
+                    </h3>
+                    <div class="chat-container">
+                        <div class="chat-messages" id="chatMessages">
+                            {% for msg in conversation_history %}
+                            <div class="message {{ msg.type }} fade-in">
+                                <div class="content">{{ msg.content }}</div>
+                                <div class="timestamp">
+                                    {{ msg.timestamp }}
+                                    {% if msg.processing_time %}
+                                        ({{ msg.processing_time }}s)
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div class="typing-indicator" id="typingIndicator">
+                            <i class="fas fa-robot"></i> Assistant is thinking...
+                        </div>
+                        <div class="chat-input-container">
+                            <input type="text" class="chat-input" id="chatInput"
+                                   placeholder="Ask me anything... (e.g., search the web, send email, analyze data)">
+                            <button class="send-btn" id="sendBtn">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tools Tab -->
+            <div id="tools-tab" class="tab-content">
+                <div class="tools-section">
+                    <h3 class="section-title">
+                        <i class="fas fa-toolbox"></i>
+                        Integrated Tools
+                    </h3>
+                    <div class="tools-grid" id="toolsGrid">
+                        {% for tool in tools %}
+                        <div class="tool-card">
+                            <div class="tool-name">{{ tool.name }}</div>
+                            <div class="tool-description">{{ tool.description }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- MCP Marketplace Tab -->
+            <div id="mcp-tab" class="tab-content">
+                <div class="mcp-section">
+                    <h3 class="section-title">
+                        <i class="fas fa-plug"></i>
+                        MCP Marketplace
+                        <span class="badge bg-info" id="mcpConnectedCount">0 Connected</span>
+                    </h3>
+
+                    <!-- MCP Controls -->
+                    <div class="mcp-controls">
+                        <button class="action-btn primary" onclick="refreshMCPServers()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                        <button class="action-btn success" onclick="showAddServerModal()">
+                            <i class="fas fa-plus"></i> Add Custom Server
+                        </button>
+                        <button class="action-btn secondary" onclick="exportMCPConfig()">
+                            <i class="fas fa-download"></i> Export Config
+                        </button>
+                        <button class="action-btn secondary" onclick="showImportModal()">
+                            <i class="fas fa-upload"></i> Import Config
+                        </button>
+                    </div>
+
+                    <!-- Category Filter -->
+                    <div class="category-filter">
+                        <label>Filter by Category:</label>
+                        <select id="categoryFilter" onchange="filterMCPServers()">
+                            <option value="">All Categories</option>
+                        </select>
+                    </div>
+
+                    <!-- MCP Servers Grid -->
+                    <div class="mcp-servers-grid" id="mcpServersGrid">
+                        <!-- Servers will be loaded dynamically -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- System Monitor -->
+        <div class="system-monitor">
+            <h3 class="section-title">
+                <i class="fas fa-chart-line"></i>
+                System Monitor
+            </h3>
+            <div class="monitor-grid">
+                <div class="monitor-item">
+                    <div class="monitor-value" id="cpuUsage">0%</div>
+                    <div class="monitor-label">CPU Usage</div>
+                </div>
+                <div class="monitor-item">
+                    <div class="monitor-value" id="memoryUsage">0%</div>
+                    <div class="monitor-label">Memory Usage</div>
+                </div>
+                <div class="monitor-item">
+                    <div class="monitor-value" id="activeSessions">1</div>
+                    <div class="monitor-label">Active Sessions</div>
+                </div>
+                <div class="monitor-item">
+                    <div class="monitor-value" id="totalConversations">0</div>
+                    <div class="monitor-label">Total Conversations</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+            <button class="action-btn primary" onclick="refreshTools()">
+                <i class="fas fa-sync-alt"></i> Refresh Tools
+            </button>
+            <button class="action-btn danger" onclick="clearHistory()">
+                <i class="fas fa-trash"></i> Clear History
+            </button>
+            <button class="action-btn success" onclick="exportData()">
+                <i class="fas fa-download"></i> Export Data
+            </button>
+        </div>
+    </div>
+
+    <!-- Add Custom Server Modal -->
+    <div class="modal fade" id="addServerModal" tabindex="-1" aria-labelledby="addServerModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="addServerModalLabel">
+                        <i class="fas fa-plus"></i> Add Custom MCP Server
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addServerForm" novalidate>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="serverId" class="form-label">Server ID *</label>
+                                <input type="text" class="form-control" id="serverId" required
+                                       placeholder="e.g., my-custom-server">
+                                <div class="form-text">Unique identifier for the server.</div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="serverName" class="form-label">Server Name *</label>
+                                <input type="text" class="form-control" id="serverName" required
+                                       placeholder="e.g., My Custom Server">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="serverDescription" class="form-label">Description</label>
+                            <textarea class="form-control" id="serverDescription" rows="2"
+                                      placeholder="Brief description of what this server does"></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="serverTransport" class="form-label">Transport *</label>
+                            <select class="form-select" id="serverTransport" onchange="toggleTransportFields()" required>
+                                <option value="stdio" selected>STDIO (Local Command)</option>
+                                <option value="streamable_http">Streamable HTTP</option>
+                            </select>
+                        </div>
+
+                        <!-- Fields for STDIO Transport -->
+                        <div id="stdioFields">
+                            <div class="mb-3">
+                                <label for="serverCommand" class="form-label">Command *</label>
+                                <input type="text" class="form-control" id="serverCommand"
+                                       placeholder="e.g., python or npx">
+                                <div class="form-text">The executable to run (e.g., python, uvx, npx).</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="serverArgs" class="form-label">Arguments</label>
+                                <input type="text" class="form-control" id="serverArgs"
+                                       placeholder="e.g., -m my_server --port 8000">
+                                <div class="form-text">Space-separated arguments for the command.</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="serverEnv" class="form-label">Environment Variables</label>
+                                <textarea class.form-control" id="serverEnv" rows="3"
+                                          placeholder="KEY1=value1&#10;API_KEY=your_api_key"></textarea>
+                                <div class="form-text">One per line in KEY=value format.</div>
+                            </div>
+                        </div>
+
+                        <!-- Fields for HTTP Transport -->
+                        <div id="httpFields" style="display: none;">
+                            <div class="mb-3">
+                                <label for="serverUrl" class="form-label">Server URL *</label>
+                                <input type="url" class="form-control" id="serverUrl"
+                                       placeholder="e.g., http://localhost:8000/mcp">
+                                <div class="form-text">The full URL of the MCP endpoint.</div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="serverCategory" class="form-label">Category</label>
+                                <input type="text" class="form-control" id="serverCategory" value="Custom" placeholder="e.g., Development">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="serverIcon" class="form-label">Icon</label>
+                                <input type="text" class="form-control" id="serverIcon"
+                                       placeholder="e.g., fas fa-server" value="fas fa-server">
+                                 <div class="form-text">FontAwesome class (e.g., fas fa-rocket).</div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" onclick="addCustomServer()">
+                        <i class="fas fa-plus"></i> Add Server
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Config Modal -->
+    <div class="modal fade" id="importConfigModal" tabindex="-1" aria-labelledby="importConfigModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="importConfigModalLabel">
+                        <i class="fas fa-upload"></i> Import MCP Configuration
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="configFile" class="form-label">Upload Configuration File</label>
+                        <input type="file" class="form-control" id="configFile" accept=".json">
+                        <div class="form-text">Select a JSON configuration file to import</div>
+                    </div>
+
+                    <div class="text-center my-3">
+                        <span class="badge bg-secondary">OR</span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="configText" class="form-label">Paste Configuration JSON</label>
+                        <textarea class="form-control" id="configText" rows="8"
+                                  placeholder="Paste your MCP configuration JSON here..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="importMCPConfig()">
+                        <i class="fas fa-upload"></i> Import Configuration
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // Initialize Socket.IO connection
+        const socket = io();
+        let isConnected = false;
+        let responseTimeSum = 0;
+        let responseCount = 0;
+
+        // DOM Elements
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const connectionText = document.getElementById('connectionText');
+
+        // Socket.IO Event Handlers
+        socket.on('connect', function() {
+            isConnected = true;
+            connectionStatus.className = 'status-indicator online';
+            connectionText.textContent = 'Connected';
+            console.log('Connected to server');
+        });
+
+        socket.on('disconnect', function() {
+            isConnected = false;
+            connectionStatus.className = 'status-indicator offline';
+            connectionText.textContent = 'Disconnected';
+            console.log('Disconnected from server');
+        });
+
+        socket.on('chat_response', function(data) {
+            addMessage('assistant', data.response, data.timestamp, data.processing_time);
+            updateStats(data.processing_time);
+            hideTypingIndicator();
+            enableInput();
+        });
+
+        socket.on('typing', function(data) {
+            if (data.typing) {
+                showTypingIndicator();
+            } else {
+                hideTypingIndicator();
+            }
+        });
+
+        socket.on('error', function(data) {
+            addMessage('assistant', `Error: ${data.message}`, new Date().toISOString());
+            hideTypingIndicator();
+            enableInput();
+        });
+
+        // Chat Functions
+        function sendMessage() {
+            const message = chatInput.value.trim();
+            if (!message || !isConnected) return;
+
+            addMessage('user', message, new Date().toISOString());
+            chatInput.value = '';
+            disableInput();
+
+            socket.emit('chat_message', { message: message });
+        }
+
+        function addMessage(type, content, timestamp, processingTime = null) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type} fade-in`;
+
+            const timeStr = new Date(timestamp).toLocaleTimeString();
+            const processingTimeStr = processingTime ? ` (${processingTime}s)` : '';
+
+            messageDiv.innerHTML = `
+                <div class="content">${content}</div>
+                <div class="timestamp">${timeStr}${processingTimeStr}</div>
+            `;
+
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            // Update message count
+            const messagesCount = document.getElementById('messagesCount');
+            messagesCount.textContent = parseInt(messagesCount.textContent) + 1;
+        }
+
+        function showTypingIndicator() {
+            typingIndicator.style.display = 'block';
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function hideTypingIndicator() {
+            typingIndicator.style.display = 'none';
+        }
+
+        function disableInput() {
+            chatInput.disabled = true;
+            sendBtn.disabled = true;
+            sendBtn.innerHTML = '<div class="loading-spinner"></div>';
+        }
+
+        function enableInput() {
+            chatInput.disabled = false;
+            sendBtn.disabled = false;
+            sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+            chatInput.focus();
+        }
+
+        function updateStats(processingTime) {
+            if (processingTime) {
+                responseTimeSum += processingTime;
+                responseCount++;
+                const avgTime = (responseTimeSum / responseCount).toFixed(1);
+                document.getElementById('responseTime').textContent = `${avgTime}s`;
+            }
+        }
+
+        // Event Listeners
+        chatInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        sendBtn.addEventListener('click', sendMessage);
+
+        // Utility Functions
+        function refreshTools() {
+            fetch('/api/tools')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.tools) {
+                        updateToolsDisplay(data.tools);
+                        document.getElementById('toolsCount').textContent = data.tools.length;
+                    }
+                })
+                .catch(error => console.error('Error refreshing tools:', error));
+        }
+
+        function updateToolsDisplay(tools) {
+            const toolsGrid = document.getElementById('toolsGrid');
+            toolsGrid.innerHTML = '';
+
+            tools.forEach(tool => {
+                const toolCard = document.createElement('div');
+                toolCard.className = 'tool-card';
+                toolCard.innerHTML = `
+                    <div class="tool-name">${tool.name}</div>
+                    <div class="tool-description">${tool.description}</div>
+                `;
+                toolsGrid.appendChild(toolCard);
+            });
+        }
+
+        function clearHistory() {
+            if (confirm('Are you sure you want to clear the conversation history?')) {
+                fetch('/api/clear-history', { method: 'POST' })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            chatMessages.innerHTML = '';
+                            document.getElementById('messagesCount').textContent = '0';
+                        }
+                    })
+                    .catch(error => console.error('Error clearing history:', error));
+            }
+        }
+
+        function exportData() {
+            const data = {
+                session_id: '{{ session_id }}',
+                messages: Array.from(chatMessages.children).map(msg => ({
+                    type: msg.classList.contains('user') ? 'user' : 'assistant',
+                    content: msg.querySelector('.content').textContent,
+                    timestamp: msg.querySelector('.timestamp').textContent
+                })),
+                tools_count: document.getElementById('toolsCount').textContent,
+                avg_response_time: document.getElementById('responseTime').textContent
+            };
+
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `owl-session-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // System Monitor Updates
+        function updateSystemInfo() {
+            fetch('/api/system-info')
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.error) {
+                        document.getElementById('cpuUsage').textContent = `${data.cpu_percent}%`;
+                        document.getElementById('memoryUsage').textContent = `${data.memory_percent}%`;
+                        document.getElementById('activeSessions').textContent = data.active_sessions;
+                        document.getElementById('totalConversations').textContent = data.total_conversations;
+                        document.getElementById('systemLoad').textContent = `${Math.round((data.cpu_percent + data.memory_percent) / 2)}%`;
+                    }
+                })
+                .catch(error => console.error('Error fetching system info:', error));
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            chatInput.focus();
+            updateSystemInfo();
+            toggleTransportFields(); // Initialize field visibility
+            loadMCPServers(); // Load MCP servers on page load
+
+            // Update system info every 10 seconds
+            setInterval(updateSystemInfo, 10000);
+        });
+
+        // ===== MCP MARKETPLACE FUNCTIONS =====
+
+        // Global MCP data
+        let mcpServers = [];
+        let mcpCategories = [];
+
+        // Tab Management
+        function switchTab(tabName) {
+            // Remove active class from all tabs and buttons
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            // Add active class to selected tab and button
+            document.querySelector(`button[onclick="switchTab('${tabName}')"]`).classList.add('active');
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+
+            // Load MCP data when MCP tab is selected
+            if (tabName === 'mcp') {
+                loadMCPServers();
+            }
+        }
+
+        // Load MCP Servers
+        function loadMCPServers() {
+            fetch('/api/mcp/servers')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        mcpServers = data.servers;
+                        mcpCategories = data.categories;
+                        updateMCPDisplay();
+                        updateMCPStats(data);
+                    } else {
+                        console.error('Error loading MCP servers:', data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching MCP servers:', error);
+                });
+        }
+
+        function updateMCPDisplay() {
+            const grid = document.getElementById('mcpServersGrid');
+            const categoryFilter = document.getElementById('categoryFilter');
+            const selectedCategory = categoryFilter.value;
+
+            // Update category filter
+            categoryFilter.innerHTML = '<option value="">All Categories</option>';
+            mcpCategories.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category.charAt(0).toUpperCase() + category.slice(1);
+                if (category === selectedCategory) option.selected = true;
+                categoryFilter.appendChild(option);
+            });
+
+            // Filter servers
+            const filteredServers = selectedCategory
+                ? mcpServers.filter(server => server.category === selectedCategory)
+                : mcpServers;
+
+            // Render servers
+            grid.innerHTML = '';
+            filteredServers.forEach(server => {
+                const serverCard = createServerCard(server);
+                grid.appendChild(serverCard);
+            });
+        }
+
+        function createServerCard(server) {
+            const card = document.createElement('div');
+            card.className = 'mcp-server-card';
+            card.innerHTML = `
+                ${server.predefined ? '<div class="predefined-badge">Official</div>' : ''}
+                <div class="server-header">
+                    <div class="server-info">
+                        <i class="${server.icon} server-icon"></i>
+                        <h4 class="server-title">${server.name}</h4>
+                    </div>
+                    <span class="server-status ${server.status}">${server.status}</span>
+                </div>
+                <div class="server-description">${server.description}</div>
+                <div class="server-details">
+                    <span class="server-category">${server.category}</span>
+                    <span class="server-tools-count">${server.tools_count || 0} tools</span>
+                </div>
+                <div class="server-actions">
+                    ${server.status === 'connected'
+                        ? `<button class="server-btn disconnect" onclick="disconnectServer('${server.id}')">
+                             <i class="fas fa-unlink"></i> Disconnect
+                           </button>`
+                        : `<button class="server-btn connect" onclick="connectServer('${server.id}')">
+                             <i class="fas fa-link"></i> Connect
+                           </button>`
+                    }
+                    ${!server.predefined
+                        ? `<button class="server-btn remove" onclick="removeServer('${server.id}')">
+                             <i class="fas fa-trash"></i> Remove
+                           </button>`
+                        : ''
+                    }
+                </div>
+            `;
+            return card;
+        }
+
+        function updateMCPStats(data) {
+            const connectedCount = data.servers.filter(s => s.status === 'connected').length;
+            document.getElementById('mcpConnectedCount').textContent =
+                `${connectedCount} Connected`;
+        }
+
+        // Server Actions
+        function connectServer(serverId) {
+            const button = event.target.closest('.server-btn');
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Connecting...';
+
+            fetch(`/api/mcp/servers/${serverId}/connect`, { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showNotification('success', data.message);
+                        loadMCPServers(); // Refresh the display
+                    } else {
+                        showNotification('error', data.error);
+                        button.disabled = false;
+                        button.innerHTML = '<i class="fas fa-link"></i> Connect';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error connecting server:', error);
+                    showNotification('error', 'Failed to connect to server');
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fas fa-link"></i> Connect';
+                });
+        }
+
+        function disconnectServer(serverId) {
+            const button = event.target.closest('.server-btn');
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Disconnecting...';
+
+            fetch(`/api/mcp/servers/${serverId}/disconnect`, { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showNotification('success', data.message);
+                        loadMCPServers(); // Refresh the display
+                    } else {
+                        showNotification('error', data.error);
+                        button.disabled = false;
+                        button.innerHTML = '<i class="fas fa-unlink"></i> Disconnect';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error disconnecting server:', error);
+                    showNotification('error', 'Failed to disconnect from server');
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fas fa-unlink"></i> Disconnect';
+                });
+        }
+
+        function testServer(serverId) {
+            // This function is deprecated but might be called by old UI states.
+            showNotification('info', 'The "Test" function is deprecated.');
+        }
+
+        function removeServer(serverId) {
+            if (!confirm('Are you sure you want to remove this server?')) return;
+
+            fetch(`/api/mcp/servers/${serverId}`, { method: 'DELETE' })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showNotification('success', data.message);
+                        loadMCPServers(); // Refresh the display
+                    } else {
+                        showNotification('error', data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error removing server:', error);
+                    showNotification('error', 'Failed to remove server');
+                });
+        }
+
+        // MCP Control Functions
+        function refreshMCPServers() {
+            loadMCPServers();
+            showNotification('info', 'MCP servers refreshed');
+        }
+
+        function filterMCPServers() {
+            updateMCPDisplay();
+        }
+
+        function showAddServerModal() {
+            const modal = new bootstrap.Modal(document.getElementById('addServerModal'));
+            modal.show();
+        }
+
+        function showImportModal() {
+            const modal = new bootstrap.Modal(document.getElementById('importConfigModal'));
+            modal.show();
+        }
+
+        function addCustomServer() {
+            const form = document.getElementById('addServerForm');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const serverId = document.getElementById('serverId').value.trim();
+            const transport = document.getElementById('serverTransport').value;
+
+            let config = {
+                transport: transport
+            };
+
+            if (transport === 'stdio') {
+                const command = document.getElementById('serverCommand').value.trim();
+                const args = document.getElementById('serverArgs').value.trim();
+                const envText = document.getElementById('serverEnv').value.trim();
+
+                if (!command) {
+                    showNotification('error', 'Command is required for STDIO transport.');
+                    return;
+                }
+
+                config.command = command;
+                if (args) {
+                    config.args = args.split(' ');
+                }
+
+                if (envText) {
+                    config.env = {};
+                    envText.split('\n').forEach(line => {
+                        const [key, ...valueParts] = line.split('=');
+                        if (key && valueParts.length > 0) {
+                            config.env[key.trim()] = valueParts.join('=').trim();
+                        }
+                    });
+                }
+
+            } else { // streamable_http
+                const url = document.getElementById('serverUrl').value.trim();
+                if (!url) {
+                    showNotification('error', 'URL is required for HTTP transport.');
+                    return;
+                }
+                config.url = url;
+            }
+
+            const serverData = {
+                id: serverId,
+                name: document.getElementById('serverName').value.trim(),
+                description: document.getElementById('serverDescription').value.trim(),
+                category: document.getElementById('serverCategory').value.trim() || 'Custom',
+                icon: document.getElementById('serverIcon').value.trim() || 'fas fa-server',
+                config: config
+            };
+
+            fetch('/api/mcp/servers', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(serverData)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('success', data.message);
+                    bootstrap.Modal.getInstance(document.getElementById('addServerModal')).hide();
+                    form.reset();
+                    toggleTransportFields(); // Reset fields visibility
+                    loadMCPServers();
+                } else {
+                    showNotification('error', data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error adding server:', error);
+                showNotification('error', 'Failed to add server');
+            });
+        }
+
+        function exportMCPConfig() {
+            fetch('/api/mcp/export')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        const blob = new Blob([JSON.stringify(data.config, null, 2)],
+                                            { type: 'application/json' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = `mcp-config-${new Date().toISOString().split('T')[0]}.json`;
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        showNotification('success', 'MCP configuration exported');
+                    } else {
+                        showNotification('error', data.error);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error exporting config:', error);
+                    showNotification('error', 'Failed to export configuration');
+                });
+        }
+
+        function importMCPConfig() {
+            const fileInput = document.getElementById('configFile');
+            const textInput = document.getElementById('configText');
+
+            let configData = null;
+
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        configData = JSON.parse(e.target.result);
+                        sendImportRequest(configData);
+                    } catch (error) {
+                        showNotification('error', 'Invalid JSON file');
+                    }
+                };
+                reader.readAsText(file);
+            } else if (textInput.value.trim()) {
+                try {
+                    configData = JSON.parse(textInput.value.trim());
+                    sendImportRequest(configData);
+                } catch (error) {
+                    showNotification('error', 'Invalid JSON in text field');
+                }
+            } else {
+                showNotification('error', 'Please provide a configuration file or JSON text');
+            }
+        }
+
+        function sendImportRequest(configData) {
+            fetch('/api/mcp/import', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ config: configData })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification('success', data.message);
+                    bootstrap.Modal.getInstance(document.getElementById('importConfigModal')).hide();
+                    document.getElementById('configFile').value = '';
+                    document.getElementById('configText').value = '';
+                    loadMCPServers();
+                } else {
+                    showNotification('error', data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error importing config:', error);
+                showNotification('error', 'Failed to import configuration');
+            });
+        }
+
+        // Notification System
+        function showNotification(type, message) {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `alert alert-${type === 'success' ? 'success' : type === 'error' ? 'danger' : 'info'}
+                                    position-fixed top-0 end-0 m-3`;
+            notification.style.zIndex = '9999';
+            notification.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : 'info-circle'}"></i>
+                ${message}
+                <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+            `;
+
+            document.body.appendChild(notification);
+
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+
+        // Socket.IO event handlers for MCP real-time updates
+        socket.on('mcp_server_status', function(data) {
+            // Update server status in real-time
+            const serverCard = document.querySelector(`[onclick*="${data.server_id}"]`);
+            if (serverCard) {
+                loadMCPServers(); // Refresh the entire display for now
+            }
+        });
+
+        socket.on('mcp_servers_updated', function(data) {
+            // Refresh servers when updated
+            if (document.getElementById('mcp-tab').classList.contains('active')) {
+                loadMCPServers();
+            }
+        });
+
+        // ===== END MCP MARKETPLACE FUNCTIONS =====
+
+        function toggleTransportFields() {
+            const transport = document.getElementById('serverTransport').value;
+            const stdioFields = document.getElementById('stdioFields');
+            const httpFields = document.getElementById('httpFields');
+            const commandInput = document.getElementById('serverCommand');
+            const urlInput = document.getElementById('serverUrl');
+
+            if (transport === 'stdio') {
+                stdioFields.style.display = 'block';
+                httpFields.style.display = 'none';
+                commandInput.required = true;
+                urlInput.required = false;
+            } else { // http
+                stdioFields.style.display = 'none';
+                httpFields.style.display = 'block';
+                commandInput.required = false;
+                urlInput.required = true;
+            }
+        }
+    </script>
+</body>
+</html>

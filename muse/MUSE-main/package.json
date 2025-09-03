@@ -1,0 +1,20 @@
+{
+  "name": "muse",
+  "version": "9.6.7",
+  "description": "rpa bowser automation app ",
+  "main": "main",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "Node.js",
+    "Express",
+    "Muse",
+    "Project"
+  ],
+  "author": "riya dadlani",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
